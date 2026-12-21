@@ -1,6 +1,5 @@
 import json
 import os
-
 import psycopg
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -22,16 +21,27 @@ SYNTHETIC_CLAIMS = [
     {"external_id": "CLM-1005", "sender_email": "noah.patel@example.com", "received_at": "yesterday evening", "subject": "Storm damage to parked car", "body": "Policy POL-A50005. A tree branch cracked the windshield while the car was parked. The incident date was 2026-09-18."},
 ]
 
+
 @app.get("/")
 def root():
-    return {"service": "ClaimFlow AI", "status": "ready", "documentation": "/docs", "source_claims": "/source/claims", "processed_claims": "/claims", "pipeline_runs": "/runs"}
+    return {
+        "service": "ClaimFlow AI",
+        "status": "ready",
+        "documentation": "/docs",
+        "source_claims": "/source/claims",
+        "processed_claims": "/claims",
+        "pipeline_runs": "/runs",
+    }
+
 
 @app.get("/source/claims")
 def source_claims():
     return {"count": len(SYNTHETIC_CLAIMS), "claims": SYNTHETIC_CLAIMS}
 
+
 def get_database_url():
     return os.getenv("DATABASE_URL")
+
 
 @app.get("/claims")
 def list_claims():
@@ -41,14 +51,33 @@ def list_claims():
     try:
         with psycopg.connect(database_url) as conn:
             with conn.cursor() as cur:
-                cur.execute("""SELECT external_id, sender_email, subject, received_at_raw, source_copy_count, data_quality_issues, policy_number, incident_date, claim_type, urgency, summary, missing_information, needs_human_review, processed_at, run_id FROM processed_claims ORDER BY external_id;""")
+                cur.execute(
+                    """SELECT external_id, sender_email, subject, received_at_raw, source_copy_count, data_quality_issues, policy_number, incident_date, claim_type, urgency, summary, missing_information, needs_human_review, processed_at, run_id FROM processed_claims ORDER BY external_id;"""
+                )
                 rows = cur.fetchall()
     except Exception as exc:
         return {"status": "not_ready", "detail": type(exc).__name__, "claims": []}
     claims = []
     for row in rows:
-        claims.append({"external_id": row[0], "sender_email": row[1], "subject": row[2], "received_at_raw": row[3], "source_copy_count": row[4], "data_quality_issues": json.loads(row[5]), "policy_number": row[6], "incident_date": row[7], "claim_type": row[8], "urgency": row[9], "summary": row[10], "missing_information": json.loads(row[11]), "needs_human_review": row[12], "processed_at": str(row[13]), "run_id": row[14]})
+        claims.append({
+            "external_id": row[0],
+            "sender_email": row[1],
+            "subject": row[2],
+            "received_at_raw": row[3],
+            "source_copy_count": row[4],
+            "data_quality_issues": json.loads(row[5]),
+            "policy_number": row[6],
+            "incident_date": row[7],
+            "claim_type": row[8],
+            "urgency": row[9],
+            "summary": row[10],
+            "missing_information": json.loads(row[11]),
+            "needs_human_review": row[12],
+            "processed_at": str(row[13]),
+            "run_id": row[14],
+        })
     return {"status": "ready", "count": len(claims), "claims": claims}
+
 
 @app.get("/runs")
 def list_runs():
@@ -58,9 +87,21 @@ def list_runs():
     try:
         with psycopg.connect(database_url) as conn:
             with conn.cursor() as cur:
-                cur.execute("""SELECT run_id, completed_at, source_count, clean_count, review_count, status FROM pipeline_runs ORDER BY completed_at DESC LIMIT 10;""")
+                cur.execute(
+                    """SELECT run_id, completed_at, source_count, clean_count, review_count, status FROM pipeline_runs ORDER BY completed_at DESC LIMIT 10;"""
+                )
                 rows = cur.fetchall()
     except Exception as exc:
         return {"status": "not_ready", "detail": type(exc).__name__, "runs": []}
-    runs = [{"run_id": row[0], "completed_at": str(row[1]), "source_count": row[2], "clean_count": row[3], "review_count": row[4], "status": row[5]} for row in rows]
+    runs = [
+        {
+            "run_id": row[0],
+            "completed_at": str(row[1]),
+            "source_count": row[2],
+            "clean_count": row[3],
+            "review_count": row[4],
+            "status": row[5],
+        }
+        for row in rows
+    ]
     return {"status": "ready", "count": len(runs), "runs": runs}
